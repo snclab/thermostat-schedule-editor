@@ -7,7 +7,7 @@
  */
 
 // Unica fonte della versione: modificala solo qui.
-const THERMOSTAT_SCHEDULE_EDITOR_VERSION = "0.1.8";
+const THERMOSTAT_SCHEDULE_EDITOR_VERSION = "0.1.9";
 
 class ThermostatScheduleEditor extends HTMLElement {
   constructor() {
