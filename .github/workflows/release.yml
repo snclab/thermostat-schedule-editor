@@ -1,0 +1,37 @@
+name: Release
+
+# Si avvia quando carichi un tag che inizia con "v" (es. v0.1.9)
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Pubblica la release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Controlla che il tag coincida con la versione nel file
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          FILE_VERSION=$(grep -oP 'THERMOSTAT_SCHEDULE_EDITOR_VERSION = "\K[^"]+' dist/thermostat-schedule-editor.js)
+          echo "Tag: $TAG - Versione nel file: $FILE_VERSION"
+          if [ "$TAG" != "$FILE_VERSION" ]; then
+            echo "::error::Il tag ($TAG) non coincide con THERMOSTAT_SCHEDULE_EDITOR_VERSION ($FILE_VERSION)."
+            exit 1
+          fi
+
+      - name: Crea la release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          FLAGS=""
+          case "$GITHUB_REF_NAME" in
+            *-*) FLAGS="--prerelease" ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes $FLAGS
