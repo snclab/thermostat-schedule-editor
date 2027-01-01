@@ -7,7 +7,7 @@
  */
 
 // Unica fonte della versione: modificala solo qui.
-const THERMOSTAT_SCHEDULE_EDITOR_VERSION = "0.1.9";
+const THERMOSTAT_SCHEDULE_EDITOR_VERSION = "0.2.0-beta1";
 
 class ThermostatScheduleEditor extends HTMLElement {
   constructor() {
@@ -23,6 +23,15 @@ class ThermostatScheduleEditor extends HTMLElement {
     this._messageType = "info";
     this._busy = false;
     this._pendingRemove = null; // { key, index } della fascia in attesa di conferma
+
+    // Modalità Holiday (facoltativa)
+    this._holiday = null;          // bozza: { start, end, temp, raws, dirty, externalChange, error }
+    this._holidayLastKey = null;
+    this._holidayOpen = false;
+    this._holidayBusy = false;
+    this._holidaySwitching = false;
+    this._holidayMessage = "";
+    this._holidayMessageType = "info";
 
     // Esc annulla la richiesta di eliminazione
     this.shadowRoot.addEventListener("keydown", (ev) => {
@@ -44,6 +53,21 @@ class ThermostatScheduleEditor extends HTMLElement {
       }
     });
 
+    if (config.holiday !== undefined) {
+      const h = config.holiday;
+
+      if (
+        !h ||
+        typeof h !== "object" ||
+        !(h.enabled_entity || h.start_entity || h.end_entity || h.temperature_entity)
+      ) {
+        throw new Error(
+          "Thermostat Schedule Editor: holiday deve contenere almeno una entità " +
+          "(enabled_entity, start_entity, end_entity, temperature_entity)."
+        );
+      }
+    }
+
     this._config = {
       title: "Programmazione riscaldamento",
       min_temp: 5,
@@ -60,6 +84,8 @@ class ThermostatScheduleEditor extends HTMLElement {
 
     this._signature = null;
     this._pendingRemove = null;
+    this._holiday = null;
+    this._holidayLastKey = null;
     this._render();
   }
 
@@ -99,6 +125,8 @@ class ThermostatScheduleEditor extends HTMLElement {
 
     // Ridisegna solo se è cambiato qualcosa di rilevante: evita di ricreare
     // la card a ogni aggiornamento di Home Assistant (perdita di focus e scroll).
+    this._syncHoliday(signature);
+
     const signatureKey = signature.join("\u0001");
 
     if (signatureKey === this._signature) return;
@@ -106,7 +134,7 @@ class ThermostatScheduleEditor extends HTMLElement {
     // Non ricreare la card mentre l'utente sta modificando un campo.
     const activeElement = this.shadowRoot.activeElement;
 
-    if (activeElement?.matches?.("input[data-field]")) {
+    if (activeElement?.matches?.("input[data-field], input[data-holiday]")) {
       return;
     }
 
@@ -115,7 +143,7 @@ class ThermostatScheduleEditor extends HTMLElement {
   }
 
   getCardSize() {
-    return 6;
+    return this._config?.holiday ? 7 : 6;
   }
 
   // Riconosce entrambi i formati:
@@ -951,6 +979,163 @@ class ThermostatScheduleEditor extends HTMLElement {
           margin-top: -4px;
         }
 
+        /* Modalità Holiday */
+        .holiday-box {
+          container-type: inline-size;
+        }
+
+        .holiday {
+          border-radius: 12px;
+          background: var(--secondary-background-color);
+        }
+
+        .holiday-head {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding-right: 12px;
+        }
+
+        .holiday-toggle {
+          flex: 1;
+          min-width: 0;
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          padding: 8px 6px 8px 8px;
+          border: 0;
+          border-radius: 12px;
+          background: transparent;
+          color: inherit;
+          text-align: left;
+        }
+
+        .holiday-toggle.static {
+          cursor: default;
+        }
+
+        .holiday-icon {
+          flex: none;
+          width: 36px;
+          height: 36px;
+          border-radius: 10px;
+          display: grid;
+          place-items: center;
+          background: var(--ha-card-background, var(--card-background-color));
+          color: var(--secondary-text-color);
+          transition: color .15s;
+        }
+
+        .holiday.on .holiday-icon {
+          color: var(--primary-color);
+        }
+
+        .holiday-text {
+          flex: 1;
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          gap: 1px;
+        }
+
+        .holiday-title {
+          font-size: 14px;
+          font-weight: 600;
+        }
+
+        .holiday-summary {
+          font-size: 12px;
+          line-height: 1.3;
+          color: var(--secondary-text-color);
+          overflow-wrap: anywhere;
+        }
+
+        .chevron {
+          flex: none;
+          color: var(--secondary-text-color);
+          transition: transform .2s;
+        }
+
+        .chevron.open {
+          transform: rotate(180deg);
+        }
+
+        .switch {
+          flex: none;
+          position: relative;
+          width: 44px;
+          height: 26px;
+          padding: 0;
+          border: 0;
+          border-radius: 13px;
+          background: var(--disabled-color, #9e9e9e);
+          transition: background .15s;
+        }
+
+        .switch.on {
+          background: var(--primary-color);
+        }
+
+        .switch .knob {
+          position: absolute;
+          top: 3px;
+          left: 3px;
+          width: 20px;
+          height: 20px;
+          border-radius: 50%;
+          background: #fff;
+          box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+          transition: transform .15s;
+        }
+
+        .switch.on .knob {
+          transform: translateX(18px);
+        }
+
+        .switch:disabled {
+          opacity: .5;
+          cursor: default;
+        }
+
+        .holiday-notice {
+          margin: 0 10px 10px;
+        }
+
+        .holiday-panel {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+          padding: 2px 10px 12px;
+        }
+
+        .holiday-fields {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 10px;
+        }
+
+        .holiday-field {
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+          min-width: 0;
+        }
+
+        .holiday-field > span {
+          font-size: 12px;
+          color: var(--secondary-text-color);
+        }
+
+        .holiday-field .temp-input {
+          margin-right: 0;
+        }
+
+        @container (min-width: 520px) {
+          .holiday-fields {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+          }
+        }
+
         @media (max-width: 420px) {
           .actions .action {
             flex: 1;
@@ -1023,6 +1208,8 @@ class ThermostatScheduleEditor extends HTMLElement {
             </button>
           </div>
 
+${this._holidayHtml()}
+
           <div class="meta">
             Entità: ${this._escape(activeProgram.entity)} · Limite fasce: ${maxSlots}
           </div>
@@ -1036,6 +1223,10 @@ class ThermostatScheduleEditor extends HTMLElement {
 
     this.shadowRoot.querySelectorAll("input[data-field]").forEach((el) => {
       el.addEventListener("change", (ev) => this._onFieldChange(ev.currentTarget));
+    });
+
+    this.shadowRoot.querySelectorAll("input[data-holiday]").forEach((el) => {
+      el.addEventListener("change", (ev) => this._onHolidayField(ev.currentTarget));
     });
   }
 
@@ -1086,6 +1277,29 @@ class ThermostatScheduleEditor extends HTMLElement {
     const action = button.dataset.action;
     const draft = this._draft();
     const program = this._config.programs[this._active];
+
+    if (action === "holiday-panel") {
+      this._holidayOpen = !this._holidayOpen;
+      this._render();
+      return;
+    }
+
+    if (action === "holiday-switch") {
+      this._holidaySwitch();
+      return;
+    }
+
+    if (action === "holiday-save") {
+      this._holidaySave();
+      return;
+    }
+
+    if (action === "holiday-reset") {
+      this._holiday = this._newHolidayDraft(this._holidayRaws());
+      this._holidayMessage = "";
+      this._render();
+      return;
+    }
 
     if (action === "program") {
       this._active = Number(button.dataset.index);
@@ -1301,6 +1515,502 @@ class ThermostatScheduleEditor extends HTMLElement {
 
     } finally {
       this._busy = false;
+      this._render();
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * Modalità Holiday (facoltativa, attiva solo se esiste "holiday" nella config)
+   * ---------------------------------------------------------------- */
+
+  _holidayEntities() {
+    const h = this._config?.holiday;
+
+    if (!h) return null;
+
+    return {
+      enabled: h.enabled_entity || "",
+      temp: h.temperature_entity || "",
+      start: h.start_entity || "",
+      end: h.end_entity || "",
+    };
+  }
+
+  // Accetta "YYYY-MM-DDTHH:mm" (anche con secondi o con spazio)
+  // e restituisce sempre "YYYY-MM-DDTHH:mm".
+  _normalizeDateTime(value) {
+    const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/.exec(String(value ?? "").trim());
+
+    return m ? `${m[1]}T${m[2]}` : "";
+  }
+
+  _dateFromLocal(value) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(value));
+
+    if (!m) return null;
+
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+  }
+
+  _formatLocal(value) {
+    const date = this._dateFromLocal(value);
+
+    if (!date) return "";
+
+    const options = { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" };
+
+    if (date.getFullYear() !== new Date().getFullYear()) options.year = "numeric";
+
+    try {
+      return date.toLocaleString(this._hass?.locale?.language || undefined, options);
+    } catch (err) {
+      return String(value).replace("T", " ");
+    }
+  }
+
+  // Valori attuali letti dalle entità Holiday.
+  _holidayRaws() {
+    const ents = this._holidayEntities();
+    const states = this._hass?.states || {};
+
+    const read = (id) => {
+      const state = id ? states[id]?.state : "";
+
+      return state === undefined || state === "unknown" || state === "unavailable"
+        ? ""
+        : String(state).trim();
+    };
+
+    const temp = read(ents.temp);
+
+    return {
+      start: this._normalizeDateTime(read(ents.start)),
+      end: this._normalizeDateTime(read(ents.end)),
+      temp: temp !== "" && Number.isFinite(Number(temp)) ? Number(temp) : "",
+    };
+  }
+
+  _newHolidayDraft(raws) {
+    return {
+      start: raws.start,
+      end: raws.end,
+      temp: raws.temp,
+      raws: { ...raws },
+      dirty: false,
+      externalChange: false,
+      error: "",
+    };
+  }
+
+  _ensureHoliday() {
+    if (!this._config?.holiday) return null;
+
+    if (!this._holiday) {
+      const raws = this._holidayRaws();
+
+      this._holiday = this._newHolidayDraft(raws);
+      this._holidayLastKey = JSON.stringify(raws);
+    }
+
+    return this._holiday;
+  }
+
+  _holidayDirty(draft) {
+    return (
+      draft.start !== draft.raws.start ||
+      draft.end !== draft.raws.end ||
+      draft.temp !== draft.raws.temp
+    );
+  }
+
+  // Chiamato a ogni aggiornamento di Home Assistant: aggiunge le entità Holiday
+  // alla firma (per decidere se ridisegnare) e aggiorna la bozza se non modificata.
+  _syncHoliday(signature) {
+    const ents = this._holidayEntities();
+
+    if (!ents) return;
+
+    [ents.enabled, ents.temp, ents.start, ents.end].filter(Boolean).forEach((id) => {
+      const entity = this._hass?.states?.[id];
+
+      signature.push(entity ? String(entity.state ?? "") : "\u0000missing");
+    });
+
+    const raws = this._holidayRaws();
+    const key = JSON.stringify(raws);
+
+    if (key === this._holidayLastKey) return;
+
+    this._holidayLastKey = key;
+
+    const draft = this._holiday;
+
+    if (!draft || !draft.dirty) {
+      this._holiday = this._newHolidayDraft(raws);
+    } else if (!this._holidayBusy && JSON.stringify(draft.raws) !== key) {
+      draft.externalChange = true;
+    }
+  }
+
+  // Limiti della temperatura: holiday.* nella config, poi attributi
+  // dell'entità number, poi valori della card.
+  _holidayLimits() {
+    const h = this._config.holiday;
+    const attrs = this._hass?.states?.[h.temperature_entity]?.attributes || {};
+
+    const pick = (...values) => values.find(
+      (v) => v !== undefined && v !== null && v !== "" && Number.isFinite(Number(v))
+    );
+
+    return {
+      min: Number(pick(h.min_temp, attrs.min, this._config.min_temp)),
+      max: Number(pick(h.max_temp, attrs.max, this._config.max_temp)),
+      step: Number(pick(h.step, attrs.step, this._config.step)),
+    };
+  }
+
+  _holidayStatus() {
+    const ents = this._holidayEntities();
+
+    if (!this._hass) return "Connessione a Home Assistant…";
+
+    const ids = [ents.enabled, ents.temp, ents.start, ents.end].filter(Boolean);
+    const missing = ids.filter((id) => !this._hass.states[id]);
+
+    if (missing.length) return `Entità non trovata: ${missing.join(", ")}`;
+
+    const unavailable = ids.filter((id) => this._hass.states[id].state === "unavailable");
+
+    if (unavailable.length) return `Entità non disponibile: ${unavailable.join(", ")}`;
+
+    return "";
+  }
+
+  _holidayNotice() {
+    const draft = this._ensureHoliday();
+
+    if (!draft) return "";
+
+    const status = this._holidayStatus();
+
+    if (draft.error) {
+      return `<div class="notice error" role="alert">${this._escape(draft.error)}</div>`;
+    }
+
+    if (draft.externalChange) {
+      return `<div class="notice warning">Le entità Holiday sono state modificate esternamente dopo l'ultima lettura. Le modifiche locali non sono state sovrascritte.</div>`;
+    }
+
+    if (status) {
+      return `<div class="notice warning">${this._escape(status)}</div>`;
+    }
+
+    if (this._holidayMessage) {
+      return `<div class="notice ${this._holidayMessageType}">${this._escape(this._holidayMessage)}</div>`;
+    }
+
+    return "";
+  }
+
+  _holidaySummary() {
+    const ents = this._holidayEntities();
+    const raws = this._holidayRaws();
+    const parts = [];
+
+    if (ents.start && ents.end) {
+      if (raws.start && raws.end) {
+        parts.push(`${this._formatLocal(raws.start)} → ${this._formatLocal(raws.end)}`);
+      }
+    } else if (ents.start && raws.start) {
+      parts.push(`Dal ${this._formatLocal(raws.start)}`);
+    } else if (ents.end && raws.end) {
+      parts.push(`Fino al ${this._formatLocal(raws.end)}`);
+    }
+
+    if (ents.temp && raws.temp !== "") {
+      parts.push(`${raws.temp} °C`);
+    }
+
+    const text = parts.join(" · ");
+
+    if (text) return text;
+
+    return ents.start || ents.end ? "Nessuna data impostata" : "";
+  }
+
+  _holidayHtml() {
+    const ents = this._holidayEntities();
+
+    if (!ents) return "";
+
+    const draft = this._ensureHoliday();
+    const status = this._holidayStatus();
+
+    const sw = ents.enabled ? this._hass?.states?.[ents.enabled] : null;
+    const on = sw?.state === "on";
+    const switchDisabled = !sw || sw.state === "unavailable" || this._holidaySwitching;
+
+    const hasFields = !!(ents.start || ents.end || ents.temp);
+    const open = hasFields && this._holidayOpen;
+    const limits = ents.temp ? this._holidayLimits() : null;
+
+    let summary = this._holidaySummary();
+
+    if (sw) {
+      summary = [on ? "Attiva" : "Disattiva", summary].filter(Boolean).join(" · ");
+    }
+
+    if (draft.dirty && !open) {
+      summary = [summary, "modifiche non salvate"].filter(Boolean).join(" · ");
+    }
+
+    const headInner = `
+      <span class="holiday-icon"><ha-icon icon="mdi:beach"></ha-icon></span>
+      <span class="holiday-text">
+        <span class="holiday-title">Modalità Holiday</span>
+        ${summary ? `<span class="holiday-summary">${this._escape(summary)}</span>` : ""}
+      </span>
+      ${hasFields ? `
+      <svg class="chevron ${open ? "open" : ""}" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path fill="currentColor" d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z"/>
+      </svg>` : ""}`;
+
+    const head = hasFields
+      ? `<button class="holiday-toggle" data-action="holiday-panel" aria-expanded="${open}">${headInner}</button>`
+      : `<div class="holiday-toggle static">${headInner}</div>`;
+
+    const switchHtml = ents.enabled ? `
+      <button
+        class="switch ${on ? "on" : ""}"
+        role="switch"
+        aria-checked="${on}"
+        aria-label="Attiva o disattiva la modalità Holiday"
+        data-action="holiday-switch"
+        ${switchDisabled ? "disabled" : ""}>
+        <span class="knob"></span>
+      </button>` : "";
+
+    const panel = open ? `
+      <div class="holiday-panel">
+        <div class="holiday-fields">
+          ${ents.start ? `
+          <label class="holiday-field">
+            <span>Inizio</span>
+            <input type="datetime-local" data-holiday="start" value="${this._escape(draft.start)}">
+          </label>` : ""}
+
+          ${ents.end ? `
+          <label class="holiday-field">
+            <span>Fine</span>
+            <input type="datetime-local" data-holiday="end" value="${this._escape(draft.end)}">
+          </label>` : ""}
+
+          ${ents.temp ? `
+          <label class="holiday-field">
+            <span>Temperatura target</span>
+            <div class="temp-input">
+              <input
+                type="number"
+                inputmode="decimal"
+                min="${limits.min}"
+                max="${limits.max}"
+                step="${limits.step}"
+                data-holiday="temp"
+                value="${this._escape(draft.temp)}">
+              <b>°C</b>
+            </div>
+          </label>` : ""}
+        </div>
+
+        <div class="actions">
+          <button
+            class="action"
+            data-action="holiday-reset"
+            ${!draft.dirty || this._holidayBusy ? "disabled" : ""}>
+            Ripristina
+          </button>
+
+          <button
+            class="action primary"
+            data-action="holiday-save"
+            ${!draft.dirty || this._holidayBusy || !!status ? "disabled" : ""}>
+            ${this._holidayBusy ? "Salvataggio…" : "Salva Holiday"}
+          </button>
+        </div>
+      </div>` : "";
+
+    return `
+          <div class="holiday-box">
+            <div class="holiday ${on ? "on" : ""}">
+              <div class="holiday-head">${head}${switchHtml}</div>
+              <div class="notice-slot holiday-notice" data-role="holiday-notice">${this._holidayNotice()}</div>
+              ${panel}
+            </div>
+          </div>`;
+  }
+
+  // Aggiorna solo messaggi e pulsanti, senza ricreare i campi (il focus resta).
+  _refreshHolidayLive() {
+    const draft = this._ensureHoliday();
+
+    if (!draft) return;
+
+    const root = this.shadowRoot;
+    const status = this._holidayStatus();
+
+    const notice = root.querySelector('[data-role="holiday-notice"]');
+    if (notice) notice.innerHTML = this._holidayNotice();
+
+    const save = root.querySelector('[data-action="holiday-save"]');
+    if (save) save.disabled = !draft.dirty || this._holidayBusy || !!status;
+
+    const reset = root.querySelector('[data-action="holiday-reset"]');
+    if (reset) reset.disabled = !draft.dirty || this._holidayBusy;
+  }
+
+  _onHolidayField(input) {
+    const draft = this._ensureHoliday();
+
+    if (!draft) return;
+
+    const field = input.dataset.holiday;
+
+    if (field === "temp") {
+      draft.temp = input.value === "" ? "" : Number(input.value);
+    } else if (field === "start" || field === "end") {
+      draft[field] = input.value;
+    }
+
+    draft.dirty = this._holidayDirty(draft);
+    draft.error = "";
+    this._holidayMessage = "";
+
+    this._refreshHolidayLive();
+  }
+
+  _setHolidayError(message) {
+    const draft = this._ensureHoliday();
+
+    draft.error = message;
+    this._refreshHolidayLive();
+  }
+
+  // Lo switch agisce subito sull'entità, come un normale interruttore di Home Assistant.
+  async _holidaySwitch() {
+    const ents = this._holidayEntities();
+    const sw = ents?.enabled ? this._hass?.states?.[ents.enabled] : null;
+
+    if (!sw || sw.state === "unavailable" || this._holidaySwitching) return;
+
+    const turnOff = sw.state === "on";
+
+    this._holidaySwitching = true;
+    this._holidayMessage = "";
+    this._render();
+
+    try {
+      await this._hass.callService(
+        ents.enabled.split(".")[0],
+        turnOff ? "turn_off" : "turn_on",
+        { entity_id: ents.enabled }
+      );
+    } catch (err) {
+      this._holidayMessage = `Errore durante il cambio di stato: ${err?.message || err}`;
+      this._holidayMessageType = "error";
+    } finally {
+      this._holidaySwitching = false;
+      this._render();
+    }
+  }
+
+  async _holidaySave() {
+    const ents = this._holidayEntities();
+    const draft = this._ensureHoliday();
+
+    if (!ents || !draft || this._holidayBusy) return;
+
+    const start = this._normalizeDateTime(draft.start);
+    const end = this._normalizeDateTime(draft.end);
+
+    if (ents.start && !start) return this._setHolidayError("Data di inizio non valida.");
+    if (ents.end && !end) return this._setHolidayError("Data di fine non valida.");
+
+    if (ents.start && ents.end && this._dateFromLocal(end) <= this._dateFromLocal(start)) {
+      return this._setHolidayError("La data di fine deve essere successiva a quella di inizio.");
+    }
+
+    let temp = draft.temp;
+
+    if (ents.temp) {
+      const { min, max, step } = this._holidayLimits();
+
+      temp = Number(draft.temp);
+
+      if (draft.temp === "" || !Number.isFinite(temp) || temp < min || temp > max) {
+        return this._setHolidayError(
+          `Temperatura non valida: ${draft.temp === "" ? "vuota" : draft.temp + " °C"}. Intervallo consentito: ${min}–${max} °C.`
+        );
+      }
+
+      if (
+        !Number.isFinite(step) ||
+        step <= 0 ||
+        Math.abs((temp - min) / step - Math.round((temp - min) / step)) > 0.000001
+      ) {
+        return this._setHolidayError(`La temperatura ${temp} °C non rispetta il passo di ${step} °C.`);
+      }
+    }
+
+    const values = { start, end, temp };
+
+    // Se il nuovo inizio è dopo la vecchia fine, si scrive prima la fine,
+    // così l'intervallo salvato sul dispositivo resta sempre coerente.
+    const endFirst =
+      ents.start && ents.end &&
+      start !== draft.raws.start &&
+      end !== draft.raws.end &&
+      draft.raws.end &&
+      start > draft.raws.end;
+
+    const order = endFirst ? ["end", "start", "temp"] : ["start", "end", "temp"];
+
+    const writes = order
+      .filter((field) => ents[field] && values[field] !== draft.raws[field])
+      .map((field) => ({ entityId: ents[field], value: values[field] }));
+
+    if (!writes.length) {
+      draft.dirty = false;
+      return this._refreshHolidayLive();
+    }
+
+    this._holidayBusy = true;
+    this._render();
+
+    try {
+      for (const write of writes) {
+        await this._hass.callService(
+          write.entityId.split(".")[0],
+          "set_value",
+          { entity_id: write.entityId, value: write.value }
+        );
+      }
+
+      draft.start = ents.start ? start : draft.start;
+      draft.end = ents.end ? end : draft.end;
+      draft.temp = ents.temp ? temp : draft.temp;
+      draft.raws = { start: draft.start, end: draft.end, temp: draft.temp };
+      draft.dirty = false;
+      draft.externalChange = false;
+      draft.error = "";
+
+      this._holidayMessage = "Holiday salvato correttamente.";
+      this._holidayMessageType = "info";
+
+    } catch (err) {
+      draft.error = `Errore durante il salvataggio: ${err?.message || err}`;
+
+    } finally {
+      this._holidayBusy = false;
       this._render();
     }
   }
