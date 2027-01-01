@@ -22,11 +22,13 @@ Supporta:
 
 ## Installazione dal Marketplace (Home Assistant 2026.11 o successivo)
 
-1. Apri **Impostazioni, Marketplace**.
-2. Scegli **Aggiungi da link** e incolla `https://github.com/snclab/thermostat-schedule-editor` (va bene anche `snclab/thermostat-schedule-editor`).
-3. Alla prima aggiunta di un repository personalizzato, Home Assistant chiede di collegare GitHub: segui il codice e il link che mostra e approva l'accesso su GitHub. Serve solo per leggere informazioni pubbliche.
-4. Trova **Thermostat Schedule Editor** tra i tuoi repository e premi **Scarica**.
-5. Ricarica il browser (hard refresh). Se usi l'app per smartphone, svuota la cache dell'app.
+[![Apri il repository nel Marketplace di Home Assistant](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=snclab&repository=thermostat-schedule-editor&category=plugin)
+
+1. Premi il pulsante qui sopra per aprire direttamente **Thermostat Schedule Editor** nel Marketplace del tuo Home Assistant.
+2. Se è la prima volta che aggiungi un repository personalizzato, Home Assistant chiede di collegare GitHub: segui il codice e il link che mostra e approva l'accesso. Serve solo per leggere informazioni pubbliche.
+3. Premi **Scarica** e ricarica il browser (hard refresh). Se usi l'app per smartphone, svuota la cache dell'app.
+
+In alternativa, apri **Impostazioni, Marketplace**, scegli **Aggiungi da link** e inserisci `https://github.com/snclab/thermostat-schedule-editor` (va bene anche `snclab/thermostat-schedule-editor`).
 
 Il Marketplace aggiunge la risorsa alla dashboard in automatico. Se non la trovi tra le risorse (per esempio con una dashboard in modalità YAML), aggiungila a mano:
 
