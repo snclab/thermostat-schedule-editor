@@ -98,6 +98,7 @@ Con `trvzb` e `tpwgzba` deve esserci una fascia alle `00:00`.
 
 ### Esempio per 7 giorni con Sonoff TP-WGZBA
 
+SonOff TPWGZBA
 ```yaml
 type: custom:thermostat-schedule-editor
 title: Programmazione riscaldamento
@@ -127,6 +128,86 @@ programs:
     entity: text.tpwgzba_schedule_sunday
     format: tpwgzba
 ```
+
+SonOff TRVZB
+
+```yaml
+type: custom:thermostat-schedule-editor
+title: Cronotermostato Salone
+programs:
+  - name: Lunedì
+    entity: text.trvzb_weekly_schedule_monday
+    format: trvzb
+    min_temp: 4
+    max_temp: 35
+    step: 0.5
+    max_slots: 6
+  - name: Martedì
+    entity: text.trvzb_weekly_schedule_tuesday
+    format: trvzb
+    min_temp: 4
+    max_temp: 35
+    step: 0.5
+    max_slots: 6
+  - name: Mercoledì
+    entity: text.trvzb_weekly_schedule_wednesday
+    format: trvzb
+    min_temp: 4
+    max_temp: 35
+    step: 0.5
+    max_slots: 6
+  - name: Giovedì
+    entity: text.trvzb_weekly_schedule_thursday
+    format: trvzb
+    min_temp: 4
+    max_temp: 35
+    step: 0.5
+    max_slots: 6
+  - name: Venerdì
+    entity: text.trvzb_weekly_schedule_friday
+    format: trvzb
+    min_temp: 4
+    max_temp: 35
+    step: 0.5
+    max_slots: 6
+  - name: Sabato
+    entity: text.trvzb_weekly_schedule_saturday
+    format: trvzb
+    min_temp: 4
+    max_temp: 35
+    step: 0.5
+    max_slots: 6
+  - name: Domenica
+    entity: text.trvzb_weekly_schedule_sunday
+    format: trvzb
+    min_temp: 4
+    max_temp: 35
+    step: 0.5
+    max_slots: 6
+```
+
+Termostato Generico
+
+```yaml
+type: custom:thermostat-schedule-editor
+title: Cronotermostato Salone
+programs:
+  - name: Lunedì
+    entity: text.thermostat_weekly_schedule_monday
+  - name: Martedì
+    entity: text.thermostat_weekly_schedule_tuesday
+  - name: Mercoledì
+    entity: text.thermostat_weekly_schedule_wednesday
+  - name: Giovedì
+    entity: text.thermostat_weekly_schedule_thursday
+  - name: Venerdì
+    entity: text.thermostat_weekly_schedule_friday
+  - name: Sabato
+    entity: text.thermostat_weekly_schedule_saturday
+  - name: Domenica
+    entity: text.thermostat_weekly_schedule_sunday
+```
+
 
 Sostituisci i nomi delle entità con quelli presenti nella tua installazione.
 
