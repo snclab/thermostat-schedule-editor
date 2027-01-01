@@ -7,7 +7,7 @@
  */
 
 // Unica fonte della versione: modificala solo qui.
-const THERMOSTAT_SCHEDULE_EDITOR_VERSION = "0.2.0-beta1";
+const THERMOSTAT_SCHEDULE_EDITOR_VERSION = "0.2.0";
 
 class ThermostatScheduleEditor extends HTMLElement {
   constructor() {
