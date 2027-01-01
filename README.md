@@ -129,6 +129,11 @@ programs:
   - name: Domenica
     entity: text.tpwgzba_schedule_sunday
     format: tpwgzba
+holiday:
+  enabled_entity: switch.termostato_holiday_enabled
+  temperature_entity: number.termostato_holiday_target_temperature
+  start_entity: text.termostato_holiday_start_time
+  end_entity: text.termostato_holiday_end_time
 ```
 
 SonOff TRVZB

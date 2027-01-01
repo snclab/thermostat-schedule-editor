@@ -1,6 +1,6 @@
 name: Release
 
-# Si avvia quando carichi un tag che inizia con "v" (es. v0.1.9)
+# Si avvia quando carichi un tag che inizia con "v" (es. v0.2.0)
 on:
   push:
     tags:
@@ -30,8 +30,25 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+
           FLAGS=""
           case "$GITHUB_REF_NAME" in
             *-*) FLAGS="--prerelease" ;;
           esac
-          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes $FLAGS
+
+          # Note di rilascio: la sezione di questa versione in CHANGELOG.md
+          # (es. "## [0.2.0]"). Se non esiste, note generate da GitHub.
+          awk -v v="$VERSION" '
+            index($0, "## [" v "]") == 1 { found = 1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md 2>/dev/null || true
+
+          if grep -q '[^[:space:]]' notes.md 2>/dev/null; then
+            echo "Uso le note di CHANGELOG.md per la versione $VERSION"
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md $FLAGS
+          else
+            echo "Nessuna sezione $VERSION in CHANGELOG.md: uso le note generate da GitHub"
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes $FLAGS
+          fi
